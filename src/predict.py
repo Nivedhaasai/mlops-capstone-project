@@ -5,6 +5,7 @@ Kept separate from app.py so the prediction logic can be tested on its own.
 import json
 
 import joblib
+import pandas as pd
 
 from src.utils import CLASS_NAMES, FEATURES_PATH, MODEL_PATH
 
@@ -30,8 +31,12 @@ def get_feature_names():
 def predict(features: list[float]) -> dict:
     model = get_model()
 
-    prediction = model.predict([features])[0]
-    probabilities = model.predict_proba([features])[0]
+    # build a one row dataframe with the same column names used for training,
+    # this avoids the "X does not have valid feature names" warning
+    X = pd.DataFrame([features], columns=get_feature_names())
+
+    prediction = model.predict(X)[0]
+    probabilities = model.predict_proba(X)[0]
 
     return {
         "predicted_class": CLASS_NAMES[prediction],
