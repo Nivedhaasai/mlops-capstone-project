@@ -1,0 +1,7 @@
+stages:
+  prepare:
+    cmd: python src/utils.py
+    deps:
+      - src/utils.py
+    outs:
+      - data/dataset.csv

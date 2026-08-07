@@ -1,0 +1,14 @@
+schema: '2.0'
+stages:
+  prepare:
+    cmd: python src/utils.py
+    deps:
+    - path: src/utils.py
+      hash: md5
+      md5: e39f5d1c7055e18168b113b269ba78da
+      size: 1092
+    outs:
+    - path: data/dataset.csv
+      hash: md5
+      md5: 24d9881fad8cfb3d94f5276d372e422b
+      size: 121955
