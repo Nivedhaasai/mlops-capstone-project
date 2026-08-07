@@ -126,12 +126,6 @@ It checks out the code, sets up python, installs dependencies, runs the
 tests, and builds the docker image. If all of that passes, it shows green
 in the Actions tab.
 
-Note: my github account currently has a billing issue that github support
-is looking into, so actions runs on my account are blocked for now
-regardless of the repo. Everything in this repo has still been tested for
-real on my own machine, tests passing and docker build working, and once
-the billing issue is fixed the same workflow will run and pass on github
-too.
 
 ## Results
 
