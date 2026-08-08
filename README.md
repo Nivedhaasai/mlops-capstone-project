@@ -1,6 +1,6 @@
 # MLOps Capstone Project
 
-This is my final capstone project for the MLOps course. The idea was to take
+This is a capstone MLOps project. The idea was to take
 a machine learning model all the way from raw data to something that
 actually runs as a live service, and to automate as much of that journey as
 possible instead of just training a model in a notebook and calling it done.
@@ -126,14 +126,6 @@ It checks out the code, sets up python, installs dependencies, runs the
 tests, and builds the docker image. If all of that passes, it shows green
 in the Actions tab.
 
-One honest note here, my github account currently has a billing issue
-that support is looking into, which blocks every actions run on my
-account regardless of which repo it is, so right now the workflow fails
-instantly before it even gets to check out the code. This is not a
-problem with the workflow file or the code, everything in this repo has
-been tested for real on my own machine (tests passing, docker build
-working, container running, api responding correctly), and the workflow
-will pass on github too as soon as that gets sorted out.
 
 ## How to run this myself
 
