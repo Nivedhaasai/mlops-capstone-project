@@ -140,3 +140,23 @@ compared on weighted f1 score:
 
 Logistic Regression came out on top and is the model registered and
 shipped in this repo.
+
+## Screenshots
+
+**All three models plus the champion run, tracked in mlflow.**
+![mlflow training runs](screenshots/mlflow-training-runs.png)
+
+**The champion model registered in mlflow, version 1.**
+![mlflow registered model](screenshots/mlflow-registered-model.png)
+
+**dvc status showing everything up to date, next to the git commit history.**
+![dvc status and git log](screenshots/dvc-status.png)
+
+**The docker container running, health and predict calls both returning 200 ok.**
+![docker container running](screenshots/docker-running.png)
+
+**The four api endpoints, shown by fastapi's automatic docs page.**
+![fastapi docs page](screenshots/api-docs.png)
+
+**The predict endpoint actually returning malignant with full confidence.**
+![predict endpoint response](screenshots/api-predict-response.png)
