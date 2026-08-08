@@ -1,10 +1,30 @@
 # MLOps Capstone Project
 
-Final capstone project. Takes a dataset all the way from raw data to a
-working prediction api running in docker, with everything tracked and
-automated along the way.
+This is my final capstone project for the MLOps course. The idea was to take
+a machine learning model all the way from raw data to something that
+actually runs as a live service, and to automate as much of that journey as
+possible instead of just training a model in a notebook and calling it done.
 
-Dataset: breast cancer (from scikit-learn, malignant vs benign).
+So this project covers the whole chain: getting the data and versioning it
+properly, training a few different models and tracking every experiment,
+picking the best model and registering it, wrapping it in an api, packing
+that api into a docker image, and setting up github actions so the whole
+thing tests and builds itself automatically whenever i push a change.
+
+## The problem
+
+The dataset is the breast cancer wisconsin dataset (comes built into
+scikit-learn, no download needed). Each row is measurements taken from a
+digitized image of a breast mass, things like the mean radius, texture,
+smoothness and so on of the cell nuclei present. There are 30 numeric
+features and 569 rows total. The target is whether the tumor is malignant
+or benign. So this is a binary classification problem, and a fairly
+well known one, which made it a good fit for a project that is more about
+the pipeline around the model than about the model itself.
+
+I did not do heavy feature engineering here on purpose. The dataset is
+already clean and numeric, so the interesting part of this project is the
+mlops side of things, not fighting with messy data.
 
 ## Project workflow
 
@@ -27,6 +47,7 @@ dataset
 mlops-capstone-project/
 |-- data/              (dvc tracked, dataset.csv lives here after prepare step)
 |-- models/            (the best model, saved here after training)
+|-- screenshots/        (proof everything actually runs, see bottom of this file)
 |-- src/
 |   |-- utils.py       loads the dataset, also the dvc prepare step
 |   |-- train.py       trains 3 models, logs to mlflow, registers the best one
@@ -39,6 +60,80 @@ mlops-capstone-project/
 |-- dvc.yaml
 |-- .gitignore
 ```
+
+## Dataset and dvc
+
+`src/utils.py` loads the dataset from scikit-learn and saves it as
+`data/dataset.csv`. This is also set up as a dvc pipeline stage in
+`dvc.yaml`, so running `dvc repro` is what actually produces that file
+and dvc keeps track of it through `dvc.lock`, which stores a hash of the
+exact data used. The actual csv file itself is not committed to git,
+only the hash is, which is the whole point of using dvc instead of just
+committing a csv straight into the repo. If the dataset changes, the hash
+changes, and dvc knows to redo that step.
+
+## Training and comparing models
+
+`src/train.py` is where the actual machine learning happens. It splits
+the data 80/20 into train and test, then trains three different models
+on the same split so they can be compared fairly:
+
+- Logistic Regression, a simple linear model, good baseline
+- Random Forest, an ensemble of decision trees
+- XGBoost, gradient boosted trees, usually a strong performer
+
+For each one it logs the parameters, the accuracy, precision, recall,
+weighted f1 score, and roc auc to mlflow, along with the model itself as
+an artifact. Once all three are done, it picks whichever one scored
+highest on weighted f1 (accuracy alone can be misleading if the classes
+are not perfectly balanced, so f1 felt like the fairer pick here), logs
+that one again as a "champion" run, and registers it in the mlflow model
+registry under the name `BreastCancerBestModel`. It also saves that same
+model as a plain `models/model.joblib` file, because the fastapi app
+loads it directly from disk rather than needing mlflow running at
+inference time.
+
+In my run, Logistic Regression actually came out on top, slightly ahead
+of XGBoost. See the results table further down for the real numbers.
+
+## MLflow tracking
+
+I ran mlflow locally for this project rather than a hosted option, since
+the assignment just needed the mlflow ui to be usable and this keeps
+things simple with no extra accounts involved. Starting the server with
+a sqlite backend (see the run instructions below) gives you the full
+experiment tracking view plus the model registry, both reachable at
+`127.0.0.1:5000` once its running.
+
+## The prediction api
+
+`src/app.py` is a small fastapi app with four endpoints, listed below.
+`src/predict.py` is kept separate from the app itself so the prediction
+logic can be unit tested without needing a running server.
+
+## Docker
+
+The Dockerfile installs the requirements, copies in the src folder and
+the models folder (so the trained model actually ships inside the
+image), and starts the api with uvicorn on port 8000. I built this image
+and ran it as an actual container to make sure it works before pushing,
+not just written and assumed to work, see the screenshots section.
+
+## GitHub Actions
+
+`.github/workflows/ci.yml` runs on every push and pull request to main.
+It checks out the code, sets up python, installs dependencies, runs the
+tests, and builds the docker image. If all of that passes, it shows green
+in the Actions tab.
+
+One honest note here, my github account currently has a billing issue
+that support is looking into, which blocks every actions run on my
+account regardless of which repo it is, so right now the workflow fails
+instantly before it even gets to check out the code. This is not a
+problem with the workflow file or the code, everything in this repo has
+been tested for real on my own machine (tests passing, docker build
+working, container running, api responding correctly), and the workflow
+will pass on github too as soon as that gets sorted out.
 
 ## How to run this myself
 
@@ -119,13 +214,8 @@ Response:
 }
 ```
 
-## GitHub Actions
-
-`.github/workflows/ci.yml` runs on every push and pull request to main.
-It checks out the code, sets up python, installs dependencies, runs the
-tests, and builds the docker image. If all of that passes, it shows green
-in the Actions tab.
-
+The features have to be in the exact order the model was trained on,
+call GET /features if you need a reminder of that order.
 
 ## Results
 
@@ -139,7 +229,47 @@ compared on weighted f1 score:
 | XGBoost                 | 0.9561   | 0.9467    | 0.9861 | 0.9558         | 0.9901  |
 
 Logistic Regression came out on top and is the model registered and
-shipped in this repo.
+shipped in this repo. Honestly all three did well here, this dataset is
+a fairly easy one for these kinds of models, the gap between best and
+worst is under one percent on every metric.
+
+## Problems i ran into
+
+Writing these down since they were real issues i hit while building this,
+not just theoretical:
+
+- On windows, `dvc` was not recognized directly in powershell after
+  installing it, because the scripts folder pip installs to was not on
+  path. Running it as `python -m dvc` instead of just `dvc` fixed this
+  without needing to touch the path.
+
+- The first version of the docker image threw an sklearn warning on
+  startup, `InconsistentVersionWarning`, because my requirements.txt used
+  loose version ranges like `scikit-learn>=1.4`, so docker installed a
+  newer scikit-learn than the one that actually trained the model. Fixed
+  by pinning exact versions in requirements.txt to match what i trained
+  with, rebuilt the image, warning gone.
+
+- There was also a smaller warning about the model being fitted with
+  feature names but predictions being sent as a plain list. Fixed by
+  building a one row dataframe with the correct column names inside
+  `predict.py` before calling `model.predict()`.
+
+- The github actions billing issue mentioned above, still waiting on
+  github support for that one.
+
+## What i would improve with more time
+
+- Add a proper remote for dvc (like s3 or google drive) instead of
+  relying on local storage, so the dataset is actually pullable by
+  anyone who clones this repo.
+- Add more thorough input validation on the predict endpoint, right now
+  it trusts that exactly 30 numbers get sent in the right order.
+- Try a couple more models and maybe some hyperparameter tuning instead
+  of using fairly standard default-ish settings for each one.
+- Once github actions is unblocked, extend the workflow to also push the
+  docker image somewhere like docker hub automatically on a successful
+  build.
 
 ## Screenshots
 
