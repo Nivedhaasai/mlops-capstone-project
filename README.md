@@ -282,3 +282,5 @@ not just theoretical:
 
 **The predict endpoint actually returning malignant with full confidence.**
 ![predict endpoint response](screenshots/api-predict-response.png)
+
+CI pipeline verification - December 2026
